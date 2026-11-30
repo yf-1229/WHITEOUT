@@ -125,7 +125,7 @@ UnityエディタのGameビューはQuest実機の代替にならない。最終
 - 同じ材質の木・機体部品はマテリアルを共有し、岩はノイズテクスチャも共有する。同じ色の着陸リングもマテリアルを再利用する。
 - `StaticScenery`配下の木・岩・建物・着陸リングを生成時に静的バッチ化する。物体ごとのカリング境界を維持し、機体・荷物・サーマル対象は含めない。静的バッチは頂点データを複製するため、景観を大幅に増やす場合はメモリを計測してインスタンシングを検討する。
 - FPVカメラは単眼・1280x720・2x MSAA・30fpsで描画し、操縦者視点ではHUDを映像内へ合成する。再帰描画を避けるため、FPVモニター自体は描画時だけ隠す。512x288はHUDの文字が潰れていたため引き上げた。Quest 2で72fpsが維持できなければ`FpvMonitor.textureSize`を1024へ戻す。
-- XR解像度、主カメラの表示距離、4x MSAA、影、地形精度、草・吹雪の量は変更していない。
+- XR解像度、主カメラの表示距離、4x MSAA、草・吹雪の量は変更していない。地形はheightmap 513・splatmap 128・`heightmapPixelError` 2・`basemapDistance` 220へ引き上げ、雪・岩のTerrainLayerと共有サーフェス材へ法線マップを付けた。影はソフトシャドウ・シャドウ距離70m・2カスケードへ強化した。遠景山のメッシュは49x25、モミの木と岩はより細かいメッシュへ更新した。Quest 2で72fpsを割る場合は`m_ShadowDistance`・`m_SoftShadowsSupported`を`QuestUniversalRenderPipeline.asset`で先に戻す。
 
 Unityの[視野外カリング](https://docs.unity3d.com/6000.0/Documentation/Manual/OcclusionCulling.html)と[静的バッチAPI](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/StaticBatchingUtility.html)を使用している。実行時生成シーンに対するベイク済み遮蔽カリングは導入していない。
 
