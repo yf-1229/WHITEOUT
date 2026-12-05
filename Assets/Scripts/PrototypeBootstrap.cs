@@ -20,8 +20,8 @@ public sealed class PrototypeBootstrap : MonoBehaviour
         Application.targetFrameRate = 72;
         QualitySettings.vSyncCount = 0;
         QualitySettings.antiAliasing = 4;
-        QualitySettings.shadowDistance = 55f;
-        QualitySettings.shadows = ShadowQuality.HardOnly;
+        QualitySettings.shadowDistance = 80f;
+        QualitySettings.shadows = ShadowQuality.All;
         XRSettings.eyeTextureResolutionScale = 1f;
         gameObject.AddComponent<QuestInputDriver>();
 
@@ -103,11 +103,11 @@ public sealed class PrototypeBootstrap : MonoBehaviour
 
     private static Terrain CreateMountainTerrain()
     {
-        const int resolution = 257;
+        const int resolution = 513;
         var data = new TerrainData
         {
             heightmapResolution = resolution,
-            alphamapResolution = 64,
+            alphamapResolution = 128,
             size = new Vector3(540f, 70f, 540f)
         };
         var heights = new float[resolution, resolution];
@@ -120,9 +120,10 @@ public sealed class PrototypeBootstrap : MonoBehaviour
             var broad = Mathf.PerlinNoise(x * 0.035f + 2.1f, z * 0.035f + 7.3f);
             var fine = Mathf.PerlinNoise(x * 0.12f + 11f, z * 0.12f + 3f);
             var ridges = Mathf.Pow(1f - Mathf.Abs(Mathf.PerlinNoise(x * 0.055f, z * 0.055f) * 2f - 1f), 2f);
+            var fineRidges = Mathf.Pow(1f - Mathf.Abs(Mathf.PerlinNoise(x * 0.19f + 5.5f, z * 0.19f + 9.5f) * 2f - 1f), 3f);
             var summits = Mathf.Max(AlpinePeak(worldX, worldZ, -170f, 355f, 105f),
                 Mathf.Max(AlpinePeak(worldX, worldZ, 5f, 370f, 82f), AlpinePeak(worldX, worldZ, 175f, 345f, 110f)));
-            var height = 0.025f + north * north * 0.42f + broad * 0.09f + fine * 0.018f + ridges * north * 0.11f + summits * north * 0.22f;
+            var height = 0.025f + north * north * 0.42f + broad * 0.09f + fine * 0.018f + ridges * north * 0.11f + fineRidges * north * 0.024f + summits * north * 0.22f;
             height = Flatten(height, worldX, worldZ, 0f, -4f, 24f, 0.035f);
             height = Flatten(height, worldX, worldZ, 102f, 186f, 25f, 0.39f);
             heights[z, x] = Mathf.Clamp01(height);
@@ -133,21 +134,27 @@ public sealed class PrototypeBootstrap : MonoBehaviour
         snow.diffuseTexture = Resources.Load<Texture2D>("snow-albedo-generated") ?? SnowTexture(new Color(0.78f, 0.83f, 0.86f), 0.08f);
         snow.tileSize = new Vector2(24f, 24f);
         snow.smoothness = 0.18f;
+        snow.normalMapTexture = SurfaceNormalTexture();
+        snow.normalScale = 1.5f;
         var windSnow = new TerrainLayer();
         windSnow.diffuseTexture = SnowTexture(new Color(0.58f, 0.72f, 0.82f), 0.045f);
         windSnow.tileSize = new Vector2(22f, 10f);
         windSnow.smoothness = 0.3f;
+        windSnow.normalMapTexture = SurfaceNormalTexture();
+        windSnow.normalScale = 1.1f;
         var rock = new TerrainLayer();
         rock.diffuseTexture = Resources.Load<Texture2D>("alpine-rock-snow-generated") ?? NoiseTexture(new Color(0.22f, 0.25f, 0.27f), 0.16f);
         rock.tileSize = new Vector2(11f, 11f);
         rock.smoothness = 0.04f;
+        rock.normalMapTexture = SurfaceNormalTexture();
+        rock.normalScale = 1.9f;
         data.terrainLayers = new[] { snow, windSnow, rock };
-        var blend = new float[64, 64, 3];
-        for (var z = 0; z < 64; z++)
-        for (var x = 0; x < 64; x++)
+        var blend = new float[128, 128, 3];
+        for (var z = 0; z < 128; z++)
+        for (var x = 0; x < 128; x++)
         {
-            var steepness = data.GetSteepness(x / 63f, z / 63f);
-            var exposedRock = Mathf.InverseLerp(28f, 55f, steepness);
+            var steepness = data.GetSteepness(x / 127f, z / 127f);
+            var exposedRock = Mathf.InverseLerp(26f, 52f, steepness);
             var windPack = Mathf.PerlinNoise(x * 0.1f + 4f, z * 0.025f + 8f) * 0.32f * (1f - exposedRock);
             blend[z, x, 0] = 1f - exposedRock - windPack;
             blend[z, x, 1] = windPack;
@@ -161,9 +168,9 @@ public sealed class PrototypeBootstrap : MonoBehaviour
         terrainObject.transform.position = new Vector3(-270f, 0f, -105f);
         var terrain = terrainObject.GetComponent<Terrain>();
         terrain.drawInstanced = true;
-        terrain.detailObjectDistance = 60f;
-        terrain.heightmapPixelError = 4f;
-        terrain.basemapDistance = 120f;
+        terrain.detailObjectDistance = 80f;
+        terrain.heightmapPixelError = 2f;
+        terrain.basemapDistance = 220f;
         return terrain;
     }
 
@@ -222,21 +229,52 @@ public sealed class PrototypeBootstrap : MonoBehaviour
 
     private static Texture2D NoiseTexture(Color color, float variation)
     {
-        var texture = new Texture2D(64, 64, TextureFormat.RGB24, true) { wrapMode = TextureWrapMode.Repeat };
-        var pixels = new Color[64 * 64];
+        const int size = 256;
+        var texture = new Texture2D(size, size, TextureFormat.RGB24, true) { wrapMode = TextureWrapMode.Repeat };
+        var pixels = new Color[size * size];
         var random = new System.Random(color.GetHashCode());
         var offsetX = (float)random.NextDouble() * 100f;
         var offsetY = (float)random.NextDouble() * 100f;
-        for (var y = 0; y < 64; y++)
-        for (var x = 0; x < 64; x++)
+        for (var y = 0; y < size; y++)
+        for (var x = 0; x < size; x++)
         {
-            var broad = Mathf.PerlinNoise(offsetX + x * 0.08f, offsetY + y * 0.08f) - 0.5f;
+            var broad = Mathf.PerlinNoise(offsetX + x * 0.02f, offsetY + y * 0.02f) - 0.5f;
+            var medium = Mathf.PerlinNoise(offsetX + x * 0.08f, offsetY + y * 0.08f) - 0.5f;
             var fine = Mathf.PerlinNoise(offsetX + x * 0.28f, offsetY + y * 0.28f) - 0.5f;
-            var value = (broad * 0.75f + fine * 0.25f) * variation * 2f;
-            pixels[y * 64 + x] = new Color(color.r + value, color.g + value, color.b + value);
+            var value = (broad * 0.55f + medium * 0.28f + fine * 0.17f) * variation * 2f;
+            pixels[y * size + x] = new Color(color.r + value, color.g + value, color.b + value);
         }
         texture.SetPixels(pixels);
         texture.Apply(true, false);
+        return texture;
+    }
+
+    private static Texture2D surfaceNormal;
+
+    private static Texture2D SurfaceNormalTexture()
+    {
+        if (surfaceNormal != null) return surfaceNormal;
+        const int size = 256;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat };
+        var pixels = new Color[size * size];
+        var heights = new float[size, size];
+        for (var y = 0; y < size; y++)
+        for (var x = 0; x < size; x++)
+            heights[x, y] = Mathf.PerlinNoise(x * 0.055f + 3.7f, y * 0.055f + 8.1f) * 0.62f +
+                            Mathf.PerlinNoise(x * 0.21f + 1.3f, y * 0.21f + 5.9f) * 0.38f;
+        for (var y = 0; y < size; y++)
+        for (var x = 0; x < size; x++)
+        {
+            var left = heights[(x + size - 1) % size, y];
+            var right = heights[(x + 1) % size, y];
+            var down = heights[x, (y + size - 1) % size];
+            var up = heights[x, (y + 1) % size];
+            var slope = new Vector3((left - right) * 7f, (down - up) * 7f, 1f).normalized;
+            pixels[y * size + x] = new Color(slope.x * 0.5f + 0.5f, slope.y * 0.5f + 0.5f, slope.z * 0.5f + 0.5f, 1f);
+        }
+        texture.SetPixels(pixels);
+        texture.Apply(true, true);
+        surfaceNormal = texture;
         return texture;
     }
 
@@ -290,7 +328,7 @@ public sealed class PrototypeBootstrap : MonoBehaviour
         light.type = LightType.Directional;
         light.intensity = 1.15f;
         light.color = new Color(0.78f, 0.86f, 1f);
-        light.shadows = LightShadows.Hard;
+        light.shadows = LightShadows.Soft;
         lightObject.transform.rotation = Quaternion.Euler(28f, -38f, 0f);
         var skyShader = Shader.Find("Skybox/Procedural");
         if (skyShader != null)
@@ -333,14 +371,13 @@ public sealed class PrototypeBootstrap : MonoBehaviour
         for (var i = 0; i < 20; i++)
         {
             var position = OnTerrain(terrain, new Vector3((float)random.NextDouble() * 450f - 225f, 0f, (float)random.NextDouble() * 400f - 70f));
-            var rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            rock.name = "GraniteOutcrop";
+            var rock = new GameObject("GraniteOutcrop");
             rock.transform.SetParent(staticScenery, false);
             rock.transform.position = position - Vector3.up * 0.2f;
             rock.transform.rotation = RandomRotation(random);
             rock.transform.localScale = new Vector3(1.4f, 0.8f, 1.1f) * (0.7f + (float)random.NextDouble() * 1.5f);
-            rock.GetComponent<Renderer>().sharedMaterial = SurfaceMaterial(new Color(0.25f, 0.28f, 0.3f), 0.12f);
-            Object.Destroy(rock.GetComponent<Collider>());
+            rock.AddComponent<MeshFilter>().sharedMesh = CreateBoulderMesh();
+            rock.AddComponent<MeshRenderer>().sharedMaterial = SurfaceMaterial(new Color(0.25f, 0.28f, 0.3f), 0.12f);
         }
 
         var hangar = home + new Vector3(-10f, 2.2f, -6f);
@@ -396,8 +433,8 @@ public sealed class PrototypeBootstrap : MonoBehaviour
 
     private void CreateDistantMountains()
     {
-        const int columns = 33;
-        const int rows = 17;
+        const int columns = 49;
+        const int rows = 25;
         var points = new Vector3[columns * rows];
         for (var row = 0; row < rows; row++)
         for (var column = 0; column < columns; column++)
@@ -502,6 +539,33 @@ public sealed class PrototypeBootstrap : MonoBehaviour
 
     private static Quaternion RandomRotation(System.Random random) => Quaternion.Euler((float)random.NextDouble() * 25f, (float)random.NextDouble() * 360f, (float)random.NextDouble() * 25f);
 
+    private Mesh boulderMesh;
+
+    private Mesh CreateBoulderMesh()
+    {
+        if (boulderMesh != null) return boulderMesh;
+        var primitive = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        var source = primitive.GetComponent<MeshFilter>().sharedMesh;
+        var vertices = source.vertices;
+        for (var i = 0; i < vertices.Length; i++)
+        {
+            var direction = vertices[i].normalized;
+            var displacement = 0.78f +
+                               Mathf.PerlinNoise(direction.x * 2.4f + 5.2f, direction.z * 2.4f + 1.7f) * 0.22f +
+                               Mathf.PerlinNoise(direction.x * 5.5f + direction.y * 3f, direction.z * 5.5f) * 0.08f;
+            vertices[i] = direction * displacement;
+        }
+        boulderMesh = new Mesh { name = "GraniteBoulderMesh" };
+        boulderMesh.vertices = vertices;
+        boulderMesh.uv = source.uv;
+        boulderMesh.triangles = source.triangles;
+        boulderMesh.RecalculateNormals();
+        boulderMesh.RecalculateBounds();
+        Object.Destroy(primitive);
+        generatedMeshes.Add(boulderMesh);
+        return boulderMesh;
+    }
+
     private void CreateFir(Vector3 position, float scale)
     {
         firMesh ??= CreateFirMesh();
@@ -528,13 +592,16 @@ public sealed class PrototypeBootstrap : MonoBehaviour
         var trunk = new List<int>();
         var needles = new List<int>();
         var snow = new List<int>();
-        AddFirLayer(vertices, trunk, 0f, 2.5f, 0.14f, 0.09f, 6);
-        AddFirLayer(vertices, needles, 1.05f, 2.1f, 1.35f, 0f, 7);
-        AddFirLayer(vertices, needles, 1.9f, 1.9f, 1.08f, 0f, 7);
-        AddFirLayer(vertices, needles, 2.7f, 1.65f, 0.78f, 0f, 7);
-        AddFirLayer(vertices, snow, 2.38f, 0.82f, 0.5f, 0f, 7);
-        AddFirLayer(vertices, snow, 3.08f, 0.77f, 0.42f, 0f, 7);
-        AddFirLayer(vertices, snow, 3.68f, 0.72f, 0.32f, 0f, 7);
+        AddFirLayer(vertices, trunk, 0f, 2.5f, 0.14f, 0.09f, 10);
+        AddFirLayer(vertices, needles, 0.9f, 1.35f, 1.45f, 0.55f, 10);
+        AddFirLayer(vertices, needles, 1.85f, 1.3f, 1.1f, 0.42f, 10);
+        AddFirLayer(vertices, needles, 2.75f, 1.2f, 0.8f, 0.3f, 10);
+        AddFirLayer(vertices, needles, 3.55f, 1.15f, 0.5f, 0.16f, 10);
+        AddFirLayer(vertices, needles, 4.25f, 1.0f, 0.26f, 0.05f, 10);
+        AddFirLayer(vertices, snow, 2.05f, 0.5f, 0.78f, 0.5f, 10);
+        AddFirLayer(vertices, snow, 2.9f, 0.48f, 0.55f, 0.34f, 10);
+        AddFirLayer(vertices, snow, 3.65f, 0.5f, 0.35f, 0.18f, 10);
+        AddFirLayer(vertices, snow, 4.3f, 0.6f, 0.22f, 0.04f, 10);
         var mesh = new Mesh { name = "SnowFirMesh", subMeshCount = 3 };
         mesh.SetVertices(vertices);
         mesh.SetTriangles(trunk, 0);
@@ -581,6 +648,11 @@ public sealed class PrototypeBootstrap : MonoBehaviour
         material.mainTexture = NoiseTexture(color, variation);
         material.mainTextureScale = new Vector2(4f, 4f);
         if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.08f);
+        if (material.HasProperty("_BumpMap"))
+        {
+            material.SetTexture("_BumpMap", SurfaceNormalTexture());
+            material.SetFloat("_BumpScale", 1.2f);
+        }
         surfaceMaterials.Add((color, variation), material);
         return material;
     }

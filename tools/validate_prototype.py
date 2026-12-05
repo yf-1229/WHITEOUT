@@ -92,8 +92,8 @@ bootstrap_source = (ROOT / "Assets/Scripts/PrototypeBootstrap.cs").read_text()
 for token in ("CreateMountainTerrain", "TerrainData", "windSnow", "windPack", "SnowTexture", "AddAlpineGrass", "CreateAlpineEnvironment", "CreateDistantMountains", "DistantScenery", "DistantMountain", "DistantMountainMesh", "subMeshCount = 3", "faces[material].AddRange", "CreateRescueTrail", "RescueTrailMesh", "CreateFirMesh", "SnowFirMesh", "AddFirLayer", "CapsuleCollider", "collider.radius = 0.75f", "generatedMeshes", "CreateBlizzard", "ParticleSystemRenderMode.Billboard", "ArtificialHorizon", "ThermalOverlay", "UiCanvas", "MissionHud", "BriefingHeader", "BriefingUplink", "BriefingIndex", "BriefingFooter", "Gauge(canvas.transform", "DirectionIndicator", 'name + "Label"', 'name + "Track"', 'name + "Fill"', 'name + "Needle"', "missionSites", "FrozenLake", "IceCrack", "OldMineEntrance", "MinePost", "WeatherStation", "WeatherDish", "ForestShelter", "ShelterWindow", "CabinWindow", "CabinDoor", "GlowMaterial", "CreateFieldMarker", "FieldBeacon", "CreateRescueTarget", "RescueSignal", "EmergencyBlanket", "RescueWave", "RescueMotion", "DronePresentation", "AudioListener", "ScreenSpaceCamera", "CanvasScaler", "CreateLandingLight", "LandingMark", "LandingPad", "LandingPadCenter", "HomeMark", "BrushlessMotor", "GimbalCamera"):
     assert token in bootstrap_source
 assert "XRSettings.eyeTextureResolutionScale = 1f;" in bootstrap_source
-assert "terrain.detailObjectDistance = 60f;" in bootstrap_source
-assert "terrain.heightmapPixelError = 4f;" in bootstrap_source
+assert "terrain.detailObjectDistance = 80f;" in bootstrap_source
+assert "terrain.heightmapPixelError = 2f;" in bootstrap_source
 assert "new Vector3(-14f, 0f, 22f)" in bootstrap_source
 assert 'Resources.Load<Texture2D>("snow-albedo-generated")' in bootstrap_source
 assert 'Resources.Load<Texture2D>("alpine-rock-snow-generated")' in bootstrap_source
